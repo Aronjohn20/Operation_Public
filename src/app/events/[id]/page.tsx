@@ -144,6 +144,25 @@ export default function EventContainerPage() {
         throw new Error(data.error || "Failed to create form in Google Drive.");
       }
 
+      // Generate Bitly short link only after the Drive registration form is created
+      let generatedBitlyUrl = data.formUrl;
+      try {
+        const bitlyRes = await fetch("/api/bitly", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            longUrl: data.formUrl,
+            eventName: event.event_name,
+          }),
+        });
+        const bitlyData = await bitlyRes.json();
+        if (bitlyRes.ok && bitlyData.success && bitlyData.bitlyUrl) {
+          generatedBitlyUrl = bitlyData.bitlyUrl;
+        }
+      } catch {
+        // Keep formUrl as fallback if Bitly request fails
+      }
+
       const updated: CSIEvent = {
         ...event,
         google_form_url: data.formUrl,
@@ -152,6 +171,7 @@ export default function EventContainerPage() {
         google_sheet_url: data.sheetUrl,
         google_sheet_id: data.sheetId,
         registration_url: data.formUrl,
+        bitly_url: generatedBitlyUrl,
         is_registration_closed: false,
       };
 
@@ -159,7 +179,7 @@ export default function EventContainerPage() {
       updateEvent(updated);
       setDriveActionNotice({
         type: "success",
-        text: "Google Form & Responses Sheet created directly in your Club Google Drive!",
+        text: "Google Form, Responses Sheet & Bitly link created!",
       });
     } catch (err: any) {
       setDriveActionNotice({
@@ -940,7 +960,8 @@ export default function EventContainerPage() {
       : "all";
 
   const mockRegUrl = event.google_form_url || `https://forms.gle/csi-${event.id}`;
-  const mockBitlyUrl = event.google_form_url || `https://bit.ly/csi-${event.event_name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8)}`;
+  const registrationBitlyUrl = event.bitly_url || "";
+  const exportBitlyUrl = registrationBitlyUrl || "Pending (Create Registration Form in Drive first)";
   const mockFeedbackUrl = `https://forms.gle/csi-feedback-${event.id}`;
 
   const facultyCoordinator = "Faculty Coordinator";
@@ -1144,7 +1165,7 @@ export default function EventContainerPage() {
                       rsmsDescription,
                       coordinatorListWithClass,
                       facultyCoordinator,
-                      mockBitlyUrl
+                      exportBitlyUrl
                     )
                   }
                   className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-[16px] font-bold flex items-center gap-2 transition shadow"
@@ -1165,7 +1186,7 @@ export default function EventContainerPage() {
                       rsmsDescription,
                       coordinatorListWithClass,
                       facultyCoordinator,
-                      mockBitlyUrl
+                      exportBitlyUrl
                     )
                   }
                   className="px-4 py-2 rounded-lg bg-blue-900/50 hover:bg-blue-800 text-blue-200 border border-blue-500/40 text-[16px] font-bold flex items-center gap-2 transition shadow"
@@ -1202,14 +1223,20 @@ export default function EventContainerPage() {
 
               <p>
                 Registration Link:{" "}
-                <a
-                  href={mockBitlyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-400 hover:text-blue-300 underline font-sans font-medium"
-                >
-                  {mockBitlyUrl}
-                </a>
+                {registrationBitlyUrl ? (
+                  <a
+                    href={registrationBitlyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-400 hover:text-blue-300 underline font-sans font-medium"
+                  >
+                    {registrationBitlyUrl}
+                  </a>
+                ) : (
+                  <span className="text-amber-400 font-sans text-sm font-medium italic">
+                    Pending — Click &ldquo;Create Registration Form in Drive&rdquo; to generate Bitly link
+                  </span>
+                )}
               </p>
             </div>
           </div>
